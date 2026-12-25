@@ -35,7 +35,7 @@ def wvm(clearsky_index, positions, cloud_speed, dt=None):
     dt : float, optional
         The time series time delta. By default, is inferred from the
         clearsky_index. Must be specified for a time series that doesn't
-        include an index. Units of seconds [s].
+        include an index. Must be positive and at most 4096 seconds [s].
 
     Returns
     -------
@@ -259,9 +259,13 @@ def _compute_wavelet(clearsky_index, dt=None):
     else:  # flatten() succeeded, thus it's a pandas type, so get its dt
         try:  # Assume it's a time series type index
             dt = clearsky_index.index[1] - clearsky_index.index[0]
-            dt = dt.seconds + dt.microseconds/1e6
+            dt = dt.total_seconds()
         except AttributeError:  # It must just be a numeric index
             dt = (clearsky_index.index[1] - clearsky_index.index[0])
+
+    # The wavelet decomposition stops at scale 2**12.
+    if not 0 < dt <= 4096:
+        raise ValueError("dt must be positive and at most 4096 seconds.")
 
     # Pad the series on both ends in time and place in a dataframe
     cs_long = np.pad(vals, (len(vals), len(vals)), 'symmetric')

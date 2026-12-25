@@ -215,6 +215,26 @@ def test_compute_vr_single_site(expect_tmscale):
     assert_almost_equal(vr, np.ones(len(expect_tmscale)))
 
 
+@pytest.mark.parametrize("interval", [0, -1, np.nan, np.inf, 4097, 7200])
+def test_wvm_invalid_interval(interval):
+    with pytest.raises(ValueError, match="4096 seconds"):
+        scaling.wvm(np.arange(5.), [[0, 0]], cloud_speed, dt=interval)
+
+
+@pytest.mark.parametrize("freq", ["1D", "86401s"])
+def test_wvm_long_interval(freq):
+    times = pd.date_range("2025-01-01", periods=5, freq=freq)
+    with pytest.raises(ValueError, match="4096 seconds"):
+        scaling.wvm(pd.Series(np.arange(5.), index=times), [[0, 0]], cloud_speed)
+
+
+def test_wvm_largest_interval():
+    values = np.arange(5.)
+    smoothed, _, scales = scaling.wvm(values, [[0, 0]], cloud_speed, dt=4096)
+    np.testing.assert_array_equal(scales, [4096])
+    np.testing.assert_array_equal(smoothed, values)
+
+
 def test_wvm_single_site(clear_sky_index):
     # A single site has no variability reduction: the smoothed signal is the
     # input unchanged. Previously returned all NaNs. See GH #2895.
